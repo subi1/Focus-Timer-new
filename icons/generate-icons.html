@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generate PWA Icons</title>
+    <style>
+        body { font-family: -apple-system, sans-serif; max-width: 600px; margin: 40px auto; padding: 20px; }
+        .sizes { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 16px; margin: 20px 0; }
+        .icon-preview { border: 1px solid #ddd; border-radius: 12px; padding: 16px; text-align: center; background: #fafafa; }
+        .icon-preview img { width: 80px; height: 80px; border-radius: 16px; }
+        .icon-preview .size { font-size: 12px; color: #666; margin-top: 8px; }
+        button { padding: 12px 24px; font-size: 16px; background: #00d4aa; color: #0f0f1a; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; }
+        button:hover { background: #00ffcc; }
+        .status { margin-top: 20px; padding: 16px; background: #f0f0f0; border-radius: 8px; font-family: monospace; font-size: 13px; white-space: pre-wrap; }
+    </style>
+</head>
+<body>
+    <h1>Generate PWA Icons</h1>
+    <p>Click "Generate All" to create PNG icons from the SVG. Right-click each to save, or use the "Download All" button.</p>
+    <button id="generateBtn">Generate All Icons</button>
+    <div class="sizes" id="preview"></div>
+    <button id="downloadBtn" style="display:none; margin-top: 16px; background: #666;">Download All as ZIP</button>
+    <div class="status" id="status"></div>
+
+    <script>
+        const sizes = [72, 96, 128, 144, 152, 192, 384, 512];
+        const svg = document.querySelector('svg') || createSVG();
+
+        async function generateIcons() {
+            const status = document.getElementById('status');
+            const preview = document.getElementById('preview');
+            const downloadBtn = document.getElementById('downloadBtn');
+            preview.innerHTML = '';
+            status.textContent = 'Generating...';
+
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+
+            for (const size of sizes) {
+                canvas.width = size;
+                canvas.height = size;
+
+                // Draw background
+                const gradient = ctx.createLinearGradient(0, 0, size, size);
+                gradient.addColorStop(0, '#1a1a2e');
+                gradient.addColorStop(1, '#0f0f1a');
+                ctx.fillStyle = gradient;
+                ctx.fillRect(0, 0, size, size);
+
+                // Draw circle track
+                const center = size / 2;
+                const radius = size * 0.39;
+                ctx.beginPath();
+                ctx.arc(center, center, radius, 0, Math.PI * 2);
+                ctx.strokeStyle = '#2a2a44';
+                ctx.lineWidth = size * 0.047;
+                ctx.lineCap = 'round';
+                ctx.stroke();
+
+                // Draw progress arc
+                const accentGradient = ctx.createLinearGradient(0, 0, size, size);
+                accentGradient.addColorStop(0, '#00d4aa');
+                accentGradient.addColorStop(1, '#00ffcc');
+                ctx.beginPath();
+                ctx.arc(center, center, radius, -Math.PI/2, Math.PI * 1.25);
+                ctx.strokeStyle = accentGradient;
+                ctx.lineWidth = size * 0.047;
+                ctx.lineCap = 'round';
+                ctx.stroke();
+
+                // Draw play triangle
+                const triangleSize = size * 0.18;
+                ctx.fillStyle = accentGradient;
+                ctx.beginPath();
+                ctx.moveTo(center - triangleSize * 0.5, center - triangleSize * 0.6);
+                ctx.lineTo(center + triangleSize * 0.7, center);
+                ctx.lineTo(center - triangleSize * 0.5, center + triangleSize * 0.6);
+                ctx.closePath();
+                ctx.fill();
+
+                // Inner circle
+                ctx.beginPath();
+                ctx.arc(center, center, size * 0.117, 0, Math.PI * 2);
+                ctx.fillStyle = accentGradient;
+                ctx.fill();
+
+                // Play icon in center
+                const innerSize = size * 0.055;
+                ctx.fillStyle = '#0f0f1a';
+                ctx.beginPath();
+                ctx.moveTo(center - innerSize * 0.5, center - innerSize * 0.6);
+                ctx.lineTo(center + innerSize * 0.7, center);
+                ctx.lineTo(center - innerSize * 0.5, center + innerSize * 0.6);
+                ctx.closePath();
+                ctx.fill();
+
+                // Rounded corners mask
+                ctx.globalCompositeOperation = 'destination-in';
+                ctx.beginPath();
+                const r = size * 0.195;
+                ctx.roundRect(0, 0, size, size, r);
+                ctx.fill();
+
+                // Create preview
+                const dataUrl = canvas.toDataURL('image/png');
+                const div = document.createElement('div');
+                div.className = 'icon-preview';
+                div.innerHTML = `<img src="${dataUrl}" alt="${size}x${size}"><div class="size">${size}x${size}</div>`;
+                preview.appendChild(div);
+
+                // Store for download
+                div.dataset.url = dataUrl;
+                div.dataset.filename = `icon-${size}.png`;
+            }
+
+            status.textContent = `Generated ${sizes.length} icons. Right-click to save individually.`;
+            downloadBtn.style.display = 'inline-block';
+        }
+
+        document.getElementById('generateBtn').addEventListener('click', generateIcons);
+
+        document.getElementById('downloadBtn').addEventListener('click', async () => {
+            const status = document.getElementById('status');
+            status.textContent = 'Creating ZIP...';
+
+            try {
+                const JSZip = await import('https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm');
+                const zip = new JSZip.default();
+                const folder = zip.folder('icons');
+
+                document.querySelectorAll('.icon-preview').forEach(div => {
+                    const dataUrl = div.dataset.url;
+                    const filename = div.dataset.filename;
+                    const base64 = dataUrl.split(',')[1];
+                    folder.file(filename, base64, { base64: true });
+                });
+
+                folder.file('icon.svg', createSVG().outerHTML);
+                const content = await zip.generateAsync({ type: 'blob' });
+
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(content);
+                a.download = 'focus-timer-icons.zip';
+                a.click();
+
+                status.textContent = 'ZIP downloaded! Extract and copy icons/ folder to your project.';
+            } catch (e) {
+                status.textContent = 'ZIP generation failed. Save icons manually by right-clicking each.';
+                console.error(e);
+            }
+        });
+
+        function createSVG() {
+            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            svg.setAttribute('viewBox', '0 0 512 512');
+            svg.innerHTML = `
+                <defs>
+                    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" style="stop-color:#1a1a2e"/>
+                        <stop offset="100%" style="stop-color:#0f0f1a"/>
+                    </linearGradient>
+                    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" style="stop-color:#00d4aa"/>
+                        <stop offset="100%" style="stop-color:#00ffcc"/>
+                    </linearGradient>
+                </defs>
+                <rect width="512" height="512" rx="100" fill="url(#bg)"/>
+                <circle cx="256" cy="256" r="200" fill="none" stroke="url(#accent)" stroke-width="24" stroke-linecap="round"
+                        stroke-dasharray="1256.64" stroke-dashoffset="314"/>
+                <path d="M200 280 L240 320 L312 224" fill="none" stroke="url(#accent)" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+                <circle cx="256" cy="256" r="60" fill="url(#accent)"/>
+                <path d="M244 240 L256 252 L276 228" fill="none" stroke="#0f0f1a" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+            `;
+            return svg;
+        }
+    </script>
+</body>
+</html>
