@@ -2,12 +2,12 @@
     "name": "Focus Timer",
     "short_name": "Focus",
     "description": "A beautiful, distraction-free Pomodoro timer for deep work sessions",
-    "start_url": "/",
+    "start_url": "/Focus-Timer-new/",
     "display": "standalone",
     "orientation": "portrait-primary",
     "background_color": "#0f0f1a",
     "theme_color": "#1a1a2e",
-    "scope": "/",
+    "scope": "/Focus-Timer-new/",
     "icons": [
         {
             "src": "icons/icon.svg",
@@ -71,14 +71,14 @@
             "name": "Start Focus Session",
             "short_name": "Focus",
             "description": "Begin a 25-minute focus session",
-            "url": "/?mode=focus",
+            "url": "/Focus-Timer-new/?mode=focus",
             "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
         },
         {
             "name": "Take a Break",
             "short_name": "Break",
             "description": "Start a 5-minute short break",
-            "url": "/?mode=shortBreak",
+            "url": "/Focus-Timer-new/?mode=shortBreak",
             "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
         }
     ],
